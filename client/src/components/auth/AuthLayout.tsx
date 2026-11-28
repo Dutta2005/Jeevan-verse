@@ -9,7 +9,7 @@ import styles from "./AuthLayout.module.css";
 
 type AuthLayoutProps = {
   audience: "individual" | "organization";
-  mode: "login" | "signup";
+  mode: "login" | "signup" | "recovery";
   title: string;
   description: string;
   children: ReactNode;
@@ -22,8 +22,14 @@ function AuthLayout({ audience, mode, title, description, children }: AuthLayout
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  const individualRoute = mode === "login" ? "/login" : "/signup";
-  const organizationRoute = mode === "login" ? "/signin" : "/register";
+  const individualRoute =
+    mode === "recovery" ? "/forgot-password" : mode === "login" ? "/login" : "/signup";
+  const organizationRoute =
+    mode === "recovery"
+      ? "/organisation/forgot-password"
+      : mode === "login"
+        ? "/signin"
+        : "/register";
 
   return (
     <div className={styles.layout}>

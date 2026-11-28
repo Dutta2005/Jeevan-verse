@@ -39,6 +39,10 @@ const organizationSchema = new mongoose.Schema({
             message: props => `${props.value} is not a valid URL!`
         }
     },
+    tokenVersion: { type: Number, default: 0, select: false },
+    passwordResetDigest: { type: String, select: false },
+    passwordResetExpiresAt: { type: Date, select: false },
+    passwordResetRequestedAt: { type: Date, select: false },
     refreshToken: {
         type: String,
         default: null
@@ -46,6 +50,14 @@ const organizationSchema = new mongoose.Schema({
 }, {
     timestamps: true
 });
+
+
+const hideRecovery = (_doc, result) => {
+    for (const key of ['tokenVersion', 'passwordResetDigest', 'passwordResetExpiresAt', 'passwordResetRequestedAt']) delete result[key];
+    return result;
+};
+organizationSchema.set('toJSON', { transform: hideRecovery });
+organizationSchema.set('toObject', { transform: hideRecovery });
 
 // Password hashing middleware
 organizationSchema.pre("save", async function(next) {
@@ -65,7 +77,7 @@ organizationSchema.methods.generateAccessToken = function() {
     const expiresIn = process.env.ACCESS_TOKEN_EXPIARY || '86400s';
     console.log(`Generating access token with expiration: ${expiresIn}`);
     return jwt.sign(
-        {_id: this._id, email: this.email, name: this.name}, 
+        {_id: this._id, email: this.email, name: this.name, tokenVersion: this.tokenVersion || 0},
         process.env.ACCESS_TOKEN_SECRET, 
         {expiresIn}
     );
@@ -76,7 +88,7 @@ organizationSchema.methods.generateRefreshToken = function() {
     const expiresIn = process.env.REFRESH_TOKEN_EXPIARY || '864000s';
     console.log(`Generating refresh token with expiration: ${expiresIn}`);
     return jwt.sign(
-        {_id: this._id}, 
+        {_id: this._id, tokenVersion: this.tokenVersion || 0},
         process.env.REFRESH_TOKEN_SECRET, 
         {expiresIn}
     );

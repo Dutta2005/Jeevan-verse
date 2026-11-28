@@ -10,8 +10,13 @@ import {
     getOrganizationProfileById
 } from "../controllers/organization.controller.js";
 import { verifyJWT } from "../middlewares/org.middleware.js";
+import { Organization } from "../models/organization.model.js";
+import { recoveryControllers } from "../controllers/password-recovery.controller.js";
 
 const router = Router();
+const recovery = recoveryControllers(Organization, "organization");
+router.post("/forgot-password", recovery.forgot);
+router.post("/reset-password", recovery.reset);
 
 // /api/v1/organizations
 

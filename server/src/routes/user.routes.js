@@ -12,8 +12,13 @@ import {
     getUserById
 } from "../controllers/user.controller.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
+import { User } from "../models/user.model.js";
+import { recoveryControllers } from "../controllers/password-recovery.controller.js";
 
 const router = Router();
+const recovery = recoveryControllers(User, "individual");
+router.post("/forgot-password", recovery.forgot);
+router.post("/reset-password", recovery.reset);
 
 router.post("/register", registerUser);
 router.post("/login", loginUser);

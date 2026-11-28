@@ -19,13 +19,16 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
         );
 
         const organization = await Organization.findById(decodedToken?._id).select(
-            "-password -refreshToken"
+            "-password -refreshToken +tokenVersion"
         );
 
         if (!organization) {
             throw new ApiError(401, "Invalid access token");
         }
 
+        if ((decodedToken.tokenVersion || 0) !== (organization.tokenVersion || 0)) {
+            throw new ApiError(401, "Session expired. Sign in again.");
+        }
         req.organization = organization;
         next();
     } catch (error) {

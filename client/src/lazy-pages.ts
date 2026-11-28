@@ -22,3 +22,4 @@ export const OrganizationSignup = lazy(
 export const OrganizationLogin = lazy(() => import("./pages/organisation/auth/OrganisationLogin"));
 export const OrgProfile = lazy(() => import("./pages/organisation/OrgProfile"));
 export const NotificationPage = lazy(() => import("./pages/account/NotificationPage"));
+export const PasswordRecovery = lazy(() => import("./pages/account/PasswordRecovery"));

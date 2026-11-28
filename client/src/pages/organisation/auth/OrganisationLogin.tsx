@@ -112,6 +112,9 @@ export default function OrganizationLogin() {
         </Button>
       </form>
       <p className={styles.footer}>
+        <Link to="/organisation/forgot-password">Forgot password?</Link>
+      </p>
+      <p className={styles.footer}>
         New organization? <Link to="/register">Create an account</Link>
       </p>
     </AuthLayout>

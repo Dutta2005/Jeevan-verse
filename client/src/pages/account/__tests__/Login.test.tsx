@@ -33,6 +33,13 @@ const renderLogin = () =>
   );
 
 describe("Login", () => {
+  it("links to individual password recovery", () => {
+    renderLogin();
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute(
+      "href",
+      "/forgot-password",
+    );
+  });
   beforeEach(() => vi.clearAllMocks());
 
   it("submits credentials, dispatches login, and navigates on success", async () => {

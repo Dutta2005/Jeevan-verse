@@ -48,7 +48,7 @@ describe.each([
       await authenticate(middleware, request);
       expect(verify.mock.calls[0][0]).toBe("synthetic-token");
       expect(find).toHaveBeenCalledWith("account-id");
-      expect(select).toHaveBeenCalledWith("-password -refreshToken");
+      expect(select).toHaveBeenCalledWith("-password -refreshToken +tokenVersion");
       expect(request[property]).toEqual({
         _id: "account-id",
         name: "Test account",
@@ -102,5 +102,13 @@ describe.each([
       Error
     );
     expect(request[property]).toBeUndefined();
+  });
+});
+
+describe.each([["user", userAuth, User], ["organization", organizationAuth, Organization]])("%s recovered sessions", (_, middleware, model) => {
+  it("rejects legacy tokens after recovery increments the session version", async () => {
+    vi.spyOn(jwt, "verify").mockReturnValue({ _id: "account-id" });
+    vi.spyOn(model, "findById").mockReturnValue({ select: vi.fn().mockResolvedValue({ _id: "account-id", tokenVersion: 1 }) });
+    await expect(authenticate(middleware, { cookies: { accessToken: "old" } })).rejects.toMatchObject({ statusCode: 401 });
   });
 });
