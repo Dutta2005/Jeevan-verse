@@ -41,6 +41,13 @@ const submit = () => {
 };
 
 describe("organization login", () => {
+  it("links to organization password recovery", () => {
+    mount();
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute(
+      "href",
+      "/organisation/forgot-password",
+    );
+  });
   it("validates blank credentials without calling the API", async () => {
     mount();
     fireEvent.submit(screen.getByRole("button", { name: "Sign in" }).closest("form")!);

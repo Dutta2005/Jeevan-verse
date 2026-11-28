@@ -65,6 +65,8 @@ Requirements below describe the product represented by the repository. “Curren
 - **Current:** Protected routes and server middleware distinguish authenticated access; JWTs and HTTP-only cookies are used by the server.
 - **Requirement:** Users must be able to understand which account type they are using and reach the correct sign-in and registration flow.
 - **Requirement:** Forms must validate required fields and provide understandable recovery feedback for authentication errors.
+- **Current:** Individuals and organizations can request a password-reset email from their respective sign-in screens. Reset links expire after 15 minutes, can be used once, and are replaced by a subsequent request. Request confirmations do not reveal whether an email is registered; recovery requests are throttled.
+- **Current:** Completing recovery requires a new password and confirmation, invalidates existing account sessions, and returns the person to the appropriate sign-in flow. Email delivery requires configured SMTP and the server's `FRONTEND_URL`.
 
 ### 5.2 Umeed — AI health assistant
 

@@ -68,12 +68,24 @@ const userSchema = new mongoose.Schema({
         type: String, 
         required: true 
     },
+    tokenVersion: { type: Number, default: 0, select: false },
+    passwordResetDigest: { type: String, select: false },
+    passwordResetExpiresAt: { type: Date, select: false },
+    passwordResetRequestedAt: { type: Date, select: false },
     refreshToken: { 
         type: String 
     }
 }, { 
     timestamps: true 
 });
+
+
+const hideRecovery = (_doc, result) => {
+    for (const key of ['tokenVersion', 'passwordResetDigest', 'passwordResetExpiresAt', 'passwordResetRequestedAt']) delete result[key];
+    return result;
+};
+userSchema.set('toJSON', { transform: hideRecovery });
+userSchema.set('toObject', { transform: hideRecovery });
 
 userSchema.pre("save", async function(next) {
     if(!this.isModified("password")) return next()
@@ -89,13 +101,13 @@ userSchema.methods.isPasswordMatched = async function(password) {
 userSchema.methods.generateAccessToken = function() {
     const expiresIn = process.env.ACCESS_TOKEN_EXPIARY || '86400s';
     console.log(`Generating access token with expiration: ${expiresIn}`);
-    return jwt.sign({_id: this._id, email: this.email, name: this.name}, process.env.ACCESS_TOKEN_SECRET, {expiresIn})
+    return jwt.sign({_id: this._id, email: this.email, name: this.name, tokenVersion: this.tokenVersion || 0}, process.env.ACCESS_TOKEN_SECRET, {expiresIn})
 }
 
 userSchema.methods.generateRefreshToken = function() {
     const expiresIn = process.env.REFRESH_TOKEN_EXPIARY || '864000s';
     console.log(`Generating refresh token with expiration: ${expiresIn}`);
-    return jwt.sign({_id: this._id}, process.env.REFRESH_TOKEN_SECRET, {expiresIn})
+    return jwt.sign({_id: this._id, tokenVersion: this.tokenVersion || 0}, process.env.REFRESH_TOKEN_SECRET, {expiresIn})
 }
 
 

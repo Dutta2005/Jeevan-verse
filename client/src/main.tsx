@@ -23,6 +23,7 @@ import {
   OrganizationLogin,
   OrgProfile,
   NotificationPage,
+  PasswordRecovery,
 } from "./lazy-pages";
 
 import { StrictMode, Suspense } from "react";
@@ -37,6 +38,12 @@ import { Toaster } from "./components/ui/toaster.js";
 import LoadingScreen from "./components/LoadingScreen.js";
 
 const router = createBrowserRouter([
+  ...[
+    "/forgot-password",
+    "/reset-password",
+    "/organisation/forgot-password",
+    "/organisation/reset-password",
+  ].map((path) => ({ path, element: <PasswordRecovery key={path} /> })),
   {
     path: "/",
     element: <App />,

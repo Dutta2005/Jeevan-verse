@@ -702,7 +702,32 @@ messages use the shared field primitives; longer registration forms group
 existing inputs into profile, location, health, and security sections.
 Submission payloads and authentication endpoints remain unchanged.
 
-The inactive password recovery link has been removed. Individual signup still
+Password recovery is available for individuals at `/forgot-password` and
+`/reset-password`, and for organizations at `/organisation/forgot-password` and
+`/organisation/reset-password`. Each account API exposes public POST
+`/forgot-password` (email) and `/reset-password` (token, newPassword,
+confirmPassword) endpoints. Email links carry a single-use token in the URL
+fragment; only its digest is stored, and links expire after 15 minutes. Durable
+request throttling and generic confirmations protect account privacy. Recovery
+invalidates existing access and refresh credentials and disconnects the
+individual account's sockets. Reset pages remain reachable with stale persisted
+authentication and return to the correct sign-in page without automatic login.
+
+Configure server `FRONTEND_URL` to the client origin (HTTPS in production) and
+the existing Nodemailer settings: `GMAIL_USER`/`GMAIL_PASS` for real reset-email
+delivery in development or production (Gmail requires an app password).
+Without Gmail credentials, development can use
+`MAILTRAP_HOST`/`MAILTRAP_PORT`/`MAILTRAP_USER`/`MAILTRAP_PASS`; the default
+Mailtrap sandbox captures messages in its testing inbox, not the recipient's
+real inbox. `MAIL_FROM` may override the authenticated Gmail sender. Missing
+mail or frontend configuration returns a safe service-unavailable response
+instead of a misleading success. No additional email provider is required.
+Automated tests mock SMTP and do not establish real inbox delivery.
+Reset email delivery runs after the generic response so SMTP latency does not
+reveal account existence. A server interruption can lose a pending email;
+request another link if it does not arrive. No durable delivery guarantee is made.
+
+Individual signup still
 uses the existing homepage destinations for Terms of Service and Privacy Policy;
 dedicated legal content remains unresolved.
 

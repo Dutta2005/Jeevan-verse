@@ -25,7 +25,7 @@ export const initializeWebSocket = (server) => {
         const res = req.res;
         parseCookies(req, res, () => {
             verifyJWT(req, res, (error) => {
-                if (error || socket.handshake.auth.userId !== req.user._id.toString()) {
+                if (error || socket.handshake.auth?.userId !== req.user?._id.toString()) {
                     return next(new Error("Unauthorized"));
                 }
                 next();
@@ -35,6 +35,10 @@ export const initializeWebSocket = (server) => {
 
     io.on("connection", async (socket) => {
         await socket.join(socket.request.user._id.toString());
+        // Join first, then revalidate: recovery either disconnects this room member
+        // or this check catches a reset between the handshake and room membership.
+        const valid = await new Promise((resolve) => verifyJWT(socket.request, socket.request.res, (error) => resolve(!error)));
+        if (!valid) return socket.disconnect(true);
         socket.emit("roomJoined", { success: true });
     });
 
@@ -44,4 +48,8 @@ export const initializeWebSocket = (server) => {
 export const getIO = () => {
     if (!io) throw new Error("WebSocket server is not initialized!");
     return io;
+};
+
+export const disconnectUserSockets = (userId) => {
+    io?.in(userId.toString()).disconnectSockets(true);
 };

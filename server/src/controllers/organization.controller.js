@@ -4,22 +4,16 @@ import { Organization } from "../models/organization.model.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import jwt from "jsonwebtoken";
 
-const generateAccessAndRefreshTokens = async (orgId) => {
-    try {
-        const organization = await Organization.findById(orgId);
-        if (!organization) {
-            throw new ApiError(404, "Organization not found");
-        }
-        const accessToken = organization.generateAccessToken();
-        const refreshToken = organization.generateRefreshToken();
-
-        organization.refreshToken = refreshToken;
-        await organization.save({ validateBeforeSave: false });
-
-        return { accessToken, refreshToken };
-    } catch (error) {
-        throw new ApiError(500, "Something went wrong while generating tokens");
-    }
+// Bind issuance to the credentials/version actually verified, even if recovery races it.
+const generateAccessAndRefreshTokens = async (account, expectedRefreshToken) => {
+    const version = account.tokenVersion || 0;
+    const accessToken = account.generateAccessToken();
+    const refreshToken = account.generateRefreshToken();
+    const filter = { _id: account._id, $or: [{ tokenVersion: version }, ...(version === 0 ? [{ tokenVersion: { $exists: false } }] : [])] };
+    if (expectedRefreshToken !== undefined) filter.refreshToken = expectedRefreshToken;
+    const updated = await Organization.findOneAndUpdate(filter, { $set: { refreshToken } }, { new: true });
+    if (!updated) throw new ApiError(401, "Session expired. Sign in again.");
+    return { accessToken, refreshToken };
 };
 
 // Register Organization
@@ -69,7 +63,7 @@ const loginOrganization = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Email and password are required");
     }
 
-    const organization = await Organization.findOne({ email });
+    const organization = await Organization.findOne({ email }).select("+tokenVersion");
 
     if (!organization) {
         throw new ApiError(404, "Organization not found");
@@ -81,7 +75,7 @@ const loginOrganization = asyncHandler(async (req, res) => {
         throw new ApiError(401, "Invalid credentials");
     }
 
-    const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(organization._id);
+    const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(organization);
 
     const loggedInOrganization = await Organization.findById(organization._id).select("-password -refreshToken");
 
@@ -146,17 +140,17 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     try {
         const decodedToken = jwt.verify(incomingRefreshToken, process.env.REFRESH_TOKEN_SECRET);
     
-        const organization = await Organization.findById(decodedToken?._id);
+        const organization = await Organization.findById(decodedToken?._id).select("+tokenVersion");
     
         if (!organization) {
             throw new ApiError(401, "Invalid refresh token");
         }    
     
-        if (incomingRefreshToken !== organization?.refreshToken) {
+        if ((decodedToken.tokenVersion || 0) !== (organization.tokenVersion || 0) || incomingRefreshToken !== organization?.refreshToken) {
             throw new ApiError(401, "Invalid refresh token");
         }
     
-        const { accessToken, refreshToken: newRefreshToken } = await generateAccessAndRefreshTokens(organization._id);
+        const { accessToken, refreshToken: newRefreshToken } = await generateAccessAndRefreshTokens(organization, incomingRefreshToken);
     
         const options = {
             httpOnly: true,

@@ -123,6 +123,9 @@ const Login = () => {
         </Button>
       </form>
       <p className={styles.footer}>
+        <Link to="/forgot-password">Forgot password?</Link>
+      </p>
+      <p className={styles.footer}>
         New to Jeevan Verse? <Link to="/signup">Create an account</Link>
       </p>
     </AuthLayout>
