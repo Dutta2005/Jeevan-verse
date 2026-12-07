@@ -1,3 +1,8 @@
+const escapeHtmlText = (value) => String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+
 const bloodBridgeTemplate = ({ bloodGroup, city, requestId, frontendUrl }) => `
 <!DOCTYPE html>
 <html>
@@ -148,7 +153,7 @@ const bloodBridgeTemplate = ({ bloodGroup, city, requestId, frontendUrl }) => `
             
             <div class="blood-info">
                 <div class="blood-group">Blood Group ${bloodGroup}</div>
-                <div class="location">Required in ${city}</div>
+                <div class="location">Required in ${escapeHtmlText(city)}</div>
             </div>
 
             <p>We have received an urgent blood request in your area. Your blood donation could save a life today.</p>

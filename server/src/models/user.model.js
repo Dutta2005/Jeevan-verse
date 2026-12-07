@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 
 const addressSchema = new mongoose.Schema({
     state: { 
@@ -107,7 +108,11 @@ userSchema.methods.generateAccessToken = function() {
 userSchema.methods.generateRefreshToken = function() {
     const expiresIn = process.env.REFRESH_TOKEN_EXPIARY || '864000s';
     console.log(`Generating refresh token with expiration: ${expiresIn}`);
-    return jwt.sign({_id: this._id, tokenVersion: this.tokenVersion || 0}, process.env.REFRESH_TOKEN_SECRET, {expiresIn})
+    return jwt.sign(
+        { _id: this._id, tokenVersion: this.tokenVersion || 0 },
+        process.env.REFRESH_TOKEN_SECRET,
+        { expiresIn, jwtid: randomUUID() },
+    );
 }
 
 

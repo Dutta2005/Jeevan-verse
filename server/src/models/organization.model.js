@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 
 const organizationSchema = new mongoose.Schema({
     name: {
@@ -90,7 +91,7 @@ organizationSchema.methods.generateRefreshToken = function() {
     return jwt.sign(
         {_id: this._id, tokenVersion: this.tokenVersion || 0},
         process.env.REFRESH_TOKEN_SECRET, 
-        {expiresIn}
+        { expiresIn, jwtid: randomUUID() },
     );
 };
 

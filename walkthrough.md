@@ -19,7 +19,7 @@ Jeevan Verse is a **full-stack healthcare platform** built as a hackathon projec
 - **Real-time**: Socket.IO for live notifications (blood requests, comments)
 - **AI**: Gemini 2.5 Flash for chat & vision, and Pinecone Vector DB for RAG memory
 - **File Storage**: Cloudinary for image uploads
-- **Email**: Nodemailer (Mailtrap in dev, Gmail in production)
+- **Email**: Gmail HTTPS API or Nodemailer SMTP. Local development can use the Mailtrap sandbox.
 
 ---
 
@@ -311,7 +311,7 @@ This allows both users AND organizations to comment on posts.
 | POST   | `/register`             | ❌      | Register new user            |
 | POST   | `/login`                | ❌      | Login user                   |
 | GET    | `/:id`                  | ❌      | Get user by ID               |
-| POST   | `/logout`               | ✅ User | Logout user                  |
+| POST   | `/logout`               | ❌      | Clear session cookies and revoke a matching refresh token |
 | POST   | `/refresh-token`        | ❌      | Refresh access token         |
 | POST   | `/change-password`      | ✅ User | Change password              |
 | PATCH  | `/update`               | ✅ User | Update profile               |
@@ -326,7 +326,7 @@ This allows both users AND organizations to comment on posts.
 | POST   | `/register`        | ❌     | Register organization |
 | POST   | `/login`           | ❌     | Login organization    |
 | GET    | `/profile/:id`     | ❌     | Get org profile by ID |
-| POST   | `/logout`          | ✅ Org | Logout                |
+| POST   | `/logout`          | ❌     | Clear session cookies and revoke a matching refresh token |
 | POST   | `/refresh-token`   | ❌     | Refresh token         |
 | POST   | `/change-password` | ✅ Org | Change password       |
 | PATCH  | `/update`          | ✅ Org | Update profile        |
@@ -713,19 +713,40 @@ invalidates existing access and refresh credentials and disconnects the
 individual account's sockets. Reset pages remain reachable with stale persisted
 authentication and return to the correct sign-in page without automatic login.
 
-Configure server `FRONTEND_URL` to the client origin (HTTPS in production) and
-the existing Nodemailer settings: `GMAIL_USER`/`GMAIL_PASS` for real reset-email
-delivery in development or production (Gmail requires an app password).
-Without Gmail credentials, development can use
-`MAILTRAP_HOST`/`MAILTRAP_PORT`/`MAILTRAP_USER`/`MAILTRAP_PASS`; the default
-Mailtrap sandbox captures messages in its testing inbox, not the recipient's
-real inbox. `MAIL_FROM` may override the authenticated Gmail sender. Missing
-mail or frontend configuration returns a safe service-unavailable response
-instead of a misleading success. No additional email provider is required.
-Automated tests mock SMTP and do not establish real inbox delivery.
-Reset email delivery runs after the generic response so SMTP latency does not
-reveal account existence. A server interruption can lose a pending email;
-request another link if it does not arrive. No durable delivery guarantee is made.
+Configure server `FRONTEND_URL` to the client origin using HTTPS in production.
+Both Blood Bridge alerts and password recovery use Gmail over HTTPS when
+`EMAIL_TRANSPORT=gmail-api`. Use this mode on Render Free, which blocks
+outbound Gmail SMTP. [Render SMTP documentation](https://render.com/articles/can-i-send-email-over-smtp-from-render)
+
+1. Enable the Gmail API in Google Cloud and create an OAuth client for the sender.
+   Authorize the sender with the `https://www.googleapis.com/auth/gmail.send`
+   scope and offline access to obtain a refresh token. For OAuth Playground, use
+   your own OAuth client credentials and register `https://developers.google.com/oauthplayground`
+   as an authorized redirect URI. An external OAuth app in Testing generally
+   issues Gmail refresh tokens that expire after seven days. Use an OAuth configuration
+   suitable for ongoing production delivery. [OAuth offline access](https://developers.google.com/identity/protocols/oauth2/web-server#offline) · [Refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
+2. In Render's backend environment, set `EMAIL_TRANSPORT=gmail-api`, `GMAIL_USER`
+   to the authorized sender address, and `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`,
+   and `GMAIL_REFRESH_TOKEN` to the OAuth credentials. Set `MAIL_FROM` only if
+   Gmail allows the authenticated account to send from that address.
+3. Redeploy and verify a reset link arrives for a test account you control.
+   Verify Blood Bridge email using a controlled matching account in a test
+   environment. Automated tests mock provider delivery.
+
+With `EMAIL_TRANSPORT` unset, SMTP remains available. Gmail SMTP uses
+`GMAIL_USER` and the app password in `GMAIL_PASS`. The local Mailtrap sandbox uses
+`MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, and `MAILTRAP_PASS` and captures
+messages in its test inbox. Missing recovery configuration returns a safe
+service-unavailable response. Recovery sends the email asynchronously to keep
+the confirmation independent of delivery and account existence. A server
+restart can interrupt a pending email.
+
+Logout clears access and refresh cookies even after the access token expires.
+It revokes the stored refresh token only when the signed refresh cookie matches
+the current token and version for that account. Browser logout requests must
+come from the API's own origin or the frontend origin in `CORS_ORIGIN`. If an
+HTTPS reverse proxy serves both frontend and API on one public origin, set
+`CORS_ORIGIN` to that public origin so the server recognizes it.
 
 Individual signup still
 uses the existing homepage destinations for Terms of Service and Privacy Policy;

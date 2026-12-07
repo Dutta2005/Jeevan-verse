@@ -3,6 +3,7 @@ import { ApiError } from "../utils/apiError.js";
 import { Organization } from "../models/organization.model.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import jwt from "jsonwebtoken";
+import { sessionLogout } from "./session-logout.controller.js";
 
 // Bind issuance to the credentials/version actually verified, even if recovery races it.
 const generateAccessAndRefreshTokens = async (account, expectedRefreshToken) => {
@@ -106,28 +107,7 @@ const loginOrganization = asyncHandler(async (req, res) => {
         );
 });
 
-// Logout Organization
-const logoutOrganization = asyncHandler(async (req, res) => {
-    await Organization.findByIdAndUpdate(
-        req.organization._id,
-        {
-            $set: { refreshToken: undefined }
-        },
-        { new: true }
-    );
-
-    const options = {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "none"
-    };
-
-    return res
-        .status(200)
-        .clearCookie("accessToken", options)
-        .clearCookie("refreshToken", options)
-        .json(new ApiResponse(200, "Organization logged out successfully", {}));
-});
+const logoutOrganization = sessionLogout(Organization, "Organization logged out successfully");
 
 // Refresh Access Token
 const refreshAccessToken = asyncHandler(async (req, res) => {
