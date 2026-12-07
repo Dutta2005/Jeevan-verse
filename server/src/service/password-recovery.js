@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { RecoveryThrottle } from "../models/recoveryThrottle.model.js";
 import { ApiError } from "../utils/apiError.js";
-import { sendPasswordResetEmail, validatePasswordResetEmailConfiguration } from "./email.js";
+import { emailDeliveryCategory, sendPasswordResetEmail, validatePasswordResetEmailConfiguration } from "./email.js";
 import { disconnectUserSockets } from "../utils/webSocket.js";
 
 export const recoveryConfirmation = "If an account exists with that email address, you will receive a password reset link.";
@@ -72,12 +72,9 @@ export async function requestPasswordRecovery({ model, accountType, email, ip })
     void Promise.resolve().then(() => sendPasswordResetEmail({ to: account.email, accountType, link }))
         .catch(async (error) => {
             console.error("Password recovery: email delivery failed");
-            // Allowlisted categories help diagnose delivery without exposing SMTP
+            // Allowlisted categories help diagnose delivery without exposing provider
             // responses, credentials, recipient addresses, or reset links.
-            const category = error?.code === "EAUTH" ? "authentication" :
-                ["ETIMEDOUT", "ESOCKET", "ECONNECTION", "EDNS"].includes(error?.code) ? "connection" :
-                error?.message === "recovery_mail_rejected" ? "recipient_rejected" : "provider_failure";
-            console.error("Password recovery delivery category:", category);
+            console.error("Password recovery delivery category:", emailDeliveryCategory(error));
             await model.updateOne({ _id: account._id, passwordResetDigest: digest(token) }, {
                 $unset: { passwordResetDigest: 1, passwordResetExpiresAt: 1 },
             });

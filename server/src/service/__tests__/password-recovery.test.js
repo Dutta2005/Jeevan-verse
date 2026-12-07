@@ -7,7 +7,11 @@ import { sendPasswordResetEmail } from "../email.js";
 import { disconnectUserSockets } from "../../utils/webSocket.js";
 import { User } from "../../models/user.model.js";
 import { Organization } from "../../models/organization.model.js";
-vi.mock("../email.js", () => ({ sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined), validatePasswordResetEmailConfiguration: vi.fn() }));
+vi.mock("../email.js", async (importOriginal) => ({
+  ...await importOriginal(),
+  sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+  validatePasswordResetEmailConfiguration: vi.fn(),
+}));
 vi.mock("../../utils/webSocket.js", () => ({ disconnectUserSockets: vi.fn() }));
 const token = "a".repeat(64);
 const digest = createHash("sha256").update(token).digest("hex");

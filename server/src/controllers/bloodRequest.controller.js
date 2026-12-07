@@ -64,7 +64,7 @@ const createBloodRequest = asyncHandler(async (req, res) => {
         // Create one notification per user
         const notifications = await Promise.all(users.map(async (user) => {
             try {
-                await Notification.create({
+                const notification = await Notification.create({
                     userId: user._id,
                     type: "blood_request",
                     message: `A blood request for ${bloodGroup} is needed in ${city}.`,

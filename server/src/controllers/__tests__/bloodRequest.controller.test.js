@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { getAllBloodRequests } from "../bloodRequest.controller.js";
+import nodemailer from "nodemailer";
+import {
+  createBloodRequest,
+  getAllBloodRequests,
+} from "../bloodRequest.controller.js";
 import { BloodRequest } from "../../models/bloodRequest.model.js";
+import { Notification } from "../../models/notification.model.js";
+import { User } from "../../models/user.model.js";
+import * as webSocket from "../../utils/webSocket.js";
 
-function listBloodRequests(query) {
+function invoke(handler, request) {
   return new Promise((resolve, reject) => {
     const response = {
       status(statusCode) {
@@ -10,9 +17,65 @@ function listBloodRequests(query) {
       },
     };
 
-    getAllBloodRequests({ query }, response, reject);
+    handler(request, response, reject);
   });
 }
+
+function listBloodRequests(query) {
+  return invoke(getAllBloodRequests, { query });
+}
+
+describe("createBloodRequest", () => {
+  it.each(["accepted", "connection timeout"])(
+    "counts the saved in-app notification when SMTP reports %s",
+    async (delivery) => {
+      const requestId = "request-id";
+      const recipient = { _id: "recipient-id", email: "recipient@example.test" };
+      vi.spyOn(BloodRequest, "create").mockResolvedValue({ _id: requestId });
+      vi.spyOn(User, "find").mockResolvedValue([recipient]);
+      const saveNotification = vi
+        .spyOn(Notification, "create")
+        .mockImplementation(async (record) => ({ ...record, _id: "notification-id" }));
+      const emit = vi.fn();
+      const to = vi.fn().mockReturnValue({ emit });
+      vi.spyOn(webSocket, "getIO").mockReturnValue({ to });
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const sendMail = vi.fn();
+      if (delivery === "accepted") {
+        sendMail.mockResolvedValue({ messageId: "email-id", accepted: [recipient.email] });
+      } else {
+        sendMail.mockRejectedValue(Object.assign(new Error("Connection timeout"), { code: "ETIMEDOUT" }));
+      }
+      vi.spyOn(nodemailer, "createTransport").mockReturnValue({ sendMail });
+
+      const response = await invoke(createBloodRequest, {
+        user: { _id: "requester-id" },
+        body: {
+          bloodGroup: "O+",
+          urgency: "high",
+          status: "pending",
+          contactDetails: { phone: "0000000000" },
+          address: { city: "Example City" },
+        },
+      });
+
+      expect(saveNotification).toHaveBeenCalledWith(expect.objectContaining({
+        userId: recipient._id,
+        data: { bloodRequestId: requestId },
+      }));
+      expect(to).toHaveBeenCalledWith(recipient._id);
+      expect(emit).toHaveBeenCalledWith("bloodRequest");
+      expect(sendMail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        to: recipient.email,
+      }));
+      expect(response).toMatchObject({
+        statusCode: 201,
+        body: { data: { notificationsSent: 1 } },
+      });
+    }
+  );
+});
 
 describe("getAllBloodRequests", () => {
   it.each([

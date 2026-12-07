@@ -26,7 +26,7 @@ router.post("/login", loginOrganization);
 router.get("/profile/:id", getOrganizationProfileById);
 
 
-router.post("/logout", verifyJWT, logoutOrganization);
+router.post("/logout", logoutOrganization);
 router.post("/refresh-token", refreshAccessToken);
 
 router.use(verifyJWT)

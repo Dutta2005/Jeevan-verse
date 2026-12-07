@@ -24,11 +24,10 @@ router.post("/register", registerUser);
 router.post("/login", loginUser);
 router.get("/:id", getUserById);
 
-// secure routes
-
-router.post("/logout", verifyJWT, logoutUser);
+router.post("/logout", logoutUser);
 router.post("/refresh-token", refreshAccessToken);
 
+// secure routes
 router.use(verifyJWT);
 router.post("/change-password", changeCurrentPassword);
 router.patch("/update", updateUser);
